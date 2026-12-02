@@ -1,0 +1,3 @@
+# Seul target/*.jar est utile pour construire l'image
+*
+!target/*.jar
