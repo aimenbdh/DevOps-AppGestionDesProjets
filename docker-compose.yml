@@ -1,0 +1,40 @@
+# Deux services : l'application Spring Boot + la base MySQL
+# Lancement : docker compose up -d   (apres : cd backend && mvn clean package -DskipTests)
+name: gestionprojets
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: gestion-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-root}
+      MYSQL_DATABASE: ${DB_NAME:-test_db}
+    ports:
+      - "3307:3306"            # port hote 3307 -> port 3306 du conteneur
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-p${DB_PASSWORD:-root}"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  app:
+    build: ./backend
+    image: gestion-projets-backend:latest
+    container_name: gestion-projets-app
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      # Variables lues automatiquement par Spring Boot (elles remplacent application.properties)
+      SERVER_PORT: 8080
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/${DB_NAME:-test_db}?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-root}
+    ports:
+      - "${APP_PORT:-8089}:8080"  # http://localhost:8089 -> port 8080 du conteneur
+    restart: unless-stopped
+
+volumes:
+  mysql_data:
