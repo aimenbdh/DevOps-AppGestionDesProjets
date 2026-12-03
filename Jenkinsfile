@@ -67,13 +67,16 @@ pipeline {
         stage('Docker Push') {
             steps {
                 // Identifiants Docker Hub stockes dans Jenkins Credentials (jamais en clair)
-                withCredentials([usernamePassword(credentialsId: 'dockerhub-credentials',
-                                                  usernameVariable: 'DH_USER', passwordVariable: 'DH_TOKEN')]) {
-                    sh 'echo "$DH_TOKEN" | docker login -u "$DH_USER" --password-stdin'
-                    sh 'docker tag $IMAGE_NAME:latest $DH_USER/$IMAGE_NAME:$BUILD_NUMBER'
-                    sh 'docker tag $IMAGE_NAME:latest $DH_USER/$IMAGE_NAME:latest'
-                    sh 'docker push $DH_USER/$IMAGE_NAME:$BUILD_NUMBER'
-                    sh 'docker push $DH_USER/$IMAGE_NAME:latest'
+                // Non bloquant : si Docker Hub refuse, l'etape est marquee en echec mais la pipeline continue
+                catchError(buildResult: 'SUCCESS', stageResult: 'FAILURE') {
+                    withCredentials([usernamePassword(credentialsId: 'dockerhub-credentials',
+                                                      usernameVariable: 'DH_USER', passwordVariable: 'DH_TOKEN')]) {
+                        sh 'echo "$DH_TOKEN" | docker login -u "$DH_USER" --password-stdin'
+                        sh 'docker tag $IMAGE_NAME:latest $DH_USER/$IMAGE_NAME:$BUILD_NUMBER'
+                        sh 'docker tag $IMAGE_NAME:latest $DH_USER/$IMAGE_NAME:latest'
+                        sh 'docker push $DH_USER/$IMAGE_NAME:$BUILD_NUMBER'
+                        sh 'docker push $DH_USER/$IMAGE_NAME:latest'
+                    }
                 }
             }
             post {
