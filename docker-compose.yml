@@ -1,4 +1,4 @@
-# Deux services : l'application Spring Boot + la base MySQL
+# Application complete : Frontend (Angular/Nginx) + Backend (Spring Boot) + Base de donnees (MySQL)
 # Lancement : docker compose up -d   (apres : cd backend && mvn clean package -DskipTests)
 name: gestionprojets
 
@@ -12,7 +12,9 @@ services:
     ports:
       - "3307:3306"            # port hote 3307 -> port 3306 du conteneur
     volumes:
-      - mysql_data:/var/lib/mysql
+      - mysql_data:/var/lib/mysql        # volume persistant
+    networks:
+      - gestion-net
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-p${DB_PASSWORD:-root}"]
       interval: 10s
@@ -23,18 +25,35 @@ services:
     build: ./backend
     image: gestion-projets-backend:latest
     container_name: gestion-projets-app
-    depends_on:
+    depends_on:                # le Backend demarre apres la base de donnees
       mysql:
         condition: service_healthy
     environment:
-      # Variables lues automatiquement par Spring Boot (elles remplacent application.properties)
       SERVER_PORT: 8080
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/${DB_NAME:-test_db}?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
       SPRING_DATASOURCE_USERNAME: root
       SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-root}
     ports:
-      - "${APP_PORT:-8089}:8080"  # http://localhost:8089 -> port 8080 du conteneur
+      - "${APP_PORT:-8089}:8080"  # http://localhost:8089 -> backend
+    networks:
+      - gestion-net
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    image: gestion-projets-frontend:latest
+    container_name: gestion-projets-front
+    depends_on:                # le Frontend demarre apres le Backend
+      - app
+    ports:
+      - "${FRONT_PORT:-4200}:80"  # http://localhost:4200 -> Angular (Nginx)
+    networks:
+      - gestion-net
     restart: unless-stopped
 
 volumes:
   mysql_data:
+
+networks:
+  gestion-net:                 # reseau Docker dedie
+    driver: bridge
