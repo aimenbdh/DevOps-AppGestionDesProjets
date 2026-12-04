@@ -14,7 +14,9 @@ pipeline {
 
     environment {
         IMAGE_NAME = 'gestion-projets-backend'
+        FRONT_IMAGE = 'gestion-projets-frontend'
         APP_PORT   = '8089'
+        FRONT_PORT = '4200'
     }
 
     options {
@@ -59,8 +61,10 @@ pipeline {
 
         stage('Docker Build') {
             steps {
+                // Image Backend (Spring Boot) + image Frontend (Angular servi par Nginx)
                 sh 'docker build -t $IMAGE_NAME:$BUILD_NUMBER -t $IMAGE_NAME:latest backend'
-                sh 'docker images $IMAGE_NAME'
+                sh 'docker build -t $FRONT_IMAGE:$BUILD_NUMBER -t $FRONT_IMAGE:latest frontend'
+                sh 'docker images | grep gestion-projets'
             }
         }
 
@@ -76,6 +80,10 @@ pipeline {
                         sh 'docker tag $IMAGE_NAME:latest $DH_USER/$IMAGE_NAME:latest'
                         sh 'docker push $DH_USER/$IMAGE_NAME:$BUILD_NUMBER'
                         sh 'docker push $DH_USER/$IMAGE_NAME:latest'
+                        sh 'docker tag $FRONT_IMAGE:latest $DH_USER/$FRONT_IMAGE:$BUILD_NUMBER'
+                        sh 'docker tag $FRONT_IMAGE:latest $DH_USER/$FRONT_IMAGE:latest'
+                        sh 'docker push $DH_USER/$FRONT_IMAGE:$BUILD_NUMBER'
+                        sh 'docker push $DH_USER/$FRONT_IMAGE:latest'
                     }
                 }
             }
@@ -90,6 +98,8 @@ pipeline {
             steps {
                 sh 'docker compose up -d --no-build --force-recreate'
                 sh 'docker ps --filter name=gestion-'
+                sh 'docker network ls --filter name=gestion-net'
+                sh 'docker volume ls --filter name=mysql_data'
             }
         }
 
@@ -102,12 +112,25 @@ pipeline {
                       if [ "$code" = "200" ]; then
                         echo "Application OK : http://localhost:$APP_PORT/projet/all"
                         curl -s http://localhost:$APP_PORT/projet/all; echo
+                        break
+                      fi
+                      if [ "$i" = "30" ]; then
+                        echo "Le backend ne repond pas :"; docker logs --tail 50 gestion-projets-app; exit 1
+                      fi
+                      sleep 5
+                    done
+                    # Frontend (Nginx) + appel API a travers le reseau Docker dedie
+                    for i in $(seq 1 12); do
+                      f=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:$FRONT_PORT/ || true)
+                      a=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:$FRONT_PORT/api/projet/all || true)
+                      echo "Frontend : HTTP $f | Frontend -> Backend (/api) : HTTP $a"
+                      if [ "$f" = "200" ] && [ "$a" = "200" ]; then
+                        echo "Frontend OK : http://localhost:$FRONT_PORT"
                         exit 0
                       fi
                       sleep 5
                     done
-                    echo "L'application ne repond pas :"
-                    docker logs --tail 50 gestion-projets-app
+                    docker logs --tail 50 gestion-projets-front
                     exit 1
                 '''
             }
@@ -116,7 +139,7 @@ pipeline {
 
     post {
         success {
-            echo "SUCCESS : application disponible sur http://localhost:${APP_PORT}/projet/all"
+            echo "SUCCESS : Frontend http://localhost:${FRONT_PORT} | Backend http://localhost:${APP_PORT}/projet/all"
         }
         failure {
             echo 'ECHEC : voir les logs des etapes ci-dessus'
