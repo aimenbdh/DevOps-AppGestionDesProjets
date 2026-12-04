@@ -75,8 +75,7 @@ pipeline {
                 catchError(buildResult: 'SUCCESS', stageResult: 'FAILURE') {
                     withCredentials([usernamePassword(credentialsId: 'dockerhub-credentials',
                                                       usernameVariable: 'DH_USER', passwordVariable: 'DH_TOKEN')]) {
-                        // Connexion avec le credential Jenkins ; sinon on garde la session 'docker login' deja ouverte par l'utilisateur jenkins
-                        sh 'echo "$DH_TOKEN" | docker login -u "$DH_USER" --password-stdin || echo "Credential refuse : utilisation de la session docker login existante"'
+                        sh 'echo "$DH_TOKEN" | docker login -u "$DH_USER" --password-stdin'
                         sh 'docker tag $IMAGE_NAME:latest $DH_USER/$IMAGE_NAME:$BUILD_NUMBER'
                         sh 'docker tag $IMAGE_NAME:latest $DH_USER/$IMAGE_NAME:latest'
                         sh 'docker push $DH_USER/$IMAGE_NAME:$BUILD_NUMBER'
@@ -86,6 +85,11 @@ pipeline {
                         sh 'docker push $DH_USER/$FRONT_IMAGE:$BUILD_NUMBER'
                         sh 'docker push $DH_USER/$FRONT_IMAGE:latest'
                     }
+                }
+            }
+            post {
+                always {
+                    sh 'docker logout || true'
                 }
             }
         }
