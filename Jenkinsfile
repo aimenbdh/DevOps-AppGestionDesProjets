@@ -59,6 +59,26 @@ pipeline {
             }
         }
 
+        stage('SonarQube') {
+            steps {
+                dir('backend') {
+                    // Analyse de la qualite du code : serveur "SonarQube" + token (credential sonar-token) injectes par Jenkins
+                    withSonarQubeEnv('SonarQube') {
+                        sh 'mvn -B sonar:sonar -Dsonar.projectKey=AppGestionDesProjets -Dsonar.projectName=AppGestionDesProjets -Dsonar.scanner.skipJreProvisioning=true'
+                    }
+                }
+            }
+        }
+
+        stage('Quality Gate') {
+            steps {
+                // Attend le resultat du Quality Gate (webhook SonarQube -> Jenkins) ; arrete le pipeline s'il echoue
+                timeout(time: 5, unit: 'MINUTES') {
+                    waitForQualityGate abortPipeline: true
+                }
+            }
+        }
+
         stage('Docker Build') {
             steps {
                 // Image Backend (Spring Boot) + image Frontend (Angular servi par Nginx)
