@@ -22,7 +22,8 @@ fi
 run 01-versions "kubectl version --client; minikube version; nproc; free -m | head -2"
 
 t "Partie 1 : demarrage du cluster"
-run 02-start "minikube start --driver=docker --cpus=2 --memory=2048 --disk-size=20g"
+# --network=bridge : sous WSL, le reseau Docker personnalise casse iptables dans le noeud
+run 02-start "minikube start --driver=docker --network=bridge --cpus=2 --memory=2048 --disk-size=20g"
 run 03-status "minikube status"
 run 04-nodes "kubectl get nodes"
 run 05-cluster-info "kubectl cluster-info"
