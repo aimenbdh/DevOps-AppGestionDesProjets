@@ -16,6 +16,7 @@ spec:
       containers:
         - name: frontend
           image: aimenboudhrioua/frontend:1.0
+          imagePullPolicy: Always
           ports:
             - containerPort: 80
 ---
