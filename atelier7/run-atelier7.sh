@@ -31,7 +31,7 @@ run 05-cluster-info "kubectl cluster-info"
 t "Partie 2 : architecture"
 run 06-kube-system "kubectl get pods -n kube-system"
 run 07-describe-node "kubectl describe node minikube"
-run 08-ssh "minikube ssh -- 'uname -a; hostname; head -2 /etc/os-release'"
+run 08-ssh "minikube ssh -- 'uname -a; hostname; head -2 /etc/os-release' < /dev/null"
 run 09-docker-node "docker ps --filter name=minikube --format 'table {{.Names}}\t{{.Image}}\t{{.Status}}'"
 
 t "Partie 3 : Control Plane en action"
