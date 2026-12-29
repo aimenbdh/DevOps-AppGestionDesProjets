@@ -46,7 +46,7 @@ t "Verification"
 run 09-get-pods "kubectl get pods -n devops -o wide"
 run 10-get-svc "kubectl get svc -n devops"
 run 11-pv-pvc "kubectl get pv,pvc -n devops; kubectl get configmap,secret -n devops"
-run 12-url "minikube service frontend-service -n devops --url; minikube service spring-service -n devops --url"
+run 12-url "timeout 8 minikube service frontend-service -n devops --url; timeout 8 minikube service spring-service -n devops --url"
 
 t "Acces depuis Windows (port-forward 30080 / 30081)"
 pkill -f "port-forward.*devops" 2>/dev/null; sleep 1
